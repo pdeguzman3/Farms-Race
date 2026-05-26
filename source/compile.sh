@@ -1,1 +1,1 @@
-g++ main.cpp -o ../Farms_Race `pkg-config --libs --cflags sdl3` -std=c++17
+g++ main.cpp -o ../Farms-Race `pkg-config --libs --cflags sdl3` -std=c++17

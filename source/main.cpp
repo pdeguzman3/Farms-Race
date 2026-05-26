@@ -2,19 +2,23 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#include <SDL3_gfx/SDL3_gfxPrimitives.h>
+
+// Custom headers for game implementation
+#include "board.h"
 
 #include <string>
 
 /* App metadata */
 #define VERSION_NUMBER_MAJOR 0
-#define VERSION_NUMBER_MINOR 1
+#define VERSION_NUMBER_MINOR 2
 
 /* Constants */
 #define WINDOW_WIDTH 640
 #define WINDOW_HEIGHT 480
 
 /* App state members */
-typedef struct {
+typedef struct AppState {
   SDL_Window *window;
   SDL_Renderer *renderer;
   SDL_Texture *texture;
@@ -48,14 +52,21 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[]) {
     return SDL_APP_FAILURE;
   }
 
+  // Enable VSync to prevent tearing in full screen mode
+  bool VSync_enabled = SDL_SetRenderVSync(as->renderer, 1);
+  if (!VSync_enabled) {
+    SDL_Log("Failed to enable vsync: %s", SDL_GetError());
+    return SDL_APP_FAILURE;
+  }
+
   // Set device-independent resolution and presentation mode for rendering
   SDL_SetRenderLogicalPresentation(as->renderer, WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
   // Load surface
-  std::string jpg_relative_path = "images/image1.jpg";
+  std::string jpg_relative_path = "images/wheat_hex.png";
   std::string jpg_full_path = SDL_GetBasePath();
   jpg_full_path.append(jpg_relative_path);
-  SDL_Surface *surface = SDL_LoadJPG(jpg_full_path.c_str());
+  SDL_Surface *surface = SDL_LoadPNG(jpg_full_path.c_str());
   if (!surface) {
     SDL_Log("Failed to create surface: %s", SDL_GetError());
     return SDL_APP_FAILURE;
@@ -64,11 +75,14 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[]) {
   // Copy surface to texture
   as->texture = SDL_CreateTextureFromSurface(as->renderer, surface);
   SDL_DestroySurface(surface);
+
   return SDL_APP_CONTINUE;
 }
 
 // Runs when a new event occurs, e.g., button press, mouse click, etc.
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {
+  AppState *as = (AppState *)appstate; // Load appstate
+  
   if (event->type == SDL_EVENT_QUIT) { // End program
     return SDL_APP_SUCCESS;
   }
@@ -80,8 +94,15 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {
 SDL_AppResult SDL_AppIterate(void *appstate) {
   AppState *as = (AppState *)appstate; // Load appstate
 
-  // Render texture
-  SDL_RenderTexture(as->renderer, as->texture, NULL, NULL);
+  // Render background color
+  SDL_SetRenderDrawColor(as->renderer, 255, 215, 0, SDL_ALPHA_OPAQUE);
+  SDL_RenderClear(as->renderer);
+
+  // Render board
+  SDL_SetTextureBlendMode(as->texture, SDL_BLENDMODE_BLEND);
+  Hex hex({320, 240});
+  drawHex(as->renderer, as->texture, &hex);
+  // SDL_RenderGeometry(as->renderer, as->texture, hex.vert, HEX_VERT_LEN, hex.indices, HEX_IND_LEN);
 
   // Present window
   SDL_RenderPresent(as->renderer);
